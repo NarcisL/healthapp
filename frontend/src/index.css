@@ -103,3 +103,29 @@ h1 { font-size: 28px; margin: 0 0 8px; }
 .bar.protein > div { background: var(--green); }
 .bar.carbs   > div { background: var(--blue); }
 .bar.fat     > div { background: var(--purple); }
+.tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+.tab {
+  flex: 1; border: 2px solid #e5e5e5; background: #fff; border-radius: 12px;
+  padding: 10px; font-weight: 800; cursor: pointer; color: var(--muted);
+}
+.tab.active { border-color: var(--blue); color: var(--blue); background: #eaf7ff; }
+.history { margin-top: 8px; text-align: left; }
+.history-row {
+  display: flex; justify-content: space-between; padding: 10px 4px;
+  border-bottom: 1px solid #eee; font-weight: 700;
+}
+
+.topbar { text-align: right; margin-bottom: 12px; }
+.btn.small { display: inline-block; width: auto; padding: 8px 14px; font-size: 14px; margin: 0; }
+.filters { display: flex; gap: 8px; margin: 12px 0; }
+.filters select { flex: 1; padding: 10px; border-radius: 10px; border: 2px solid #e5e5e5; font-size: 15px; }
+.recipe-card { border: 2px solid #eee; border-radius: 14px; padding: 16px; margin: 12px 0; text-align: left; }
+.recipe-card h3 { margin: 0 0 4px; }
+.tags { margin: 8px 0; }
+.tag { display: inline-block; background: #eaf7ff; color: #1a73e8; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 800; margin: 2px; }
+.allergy-warn { background: #fff3cd; color: #8a6d00; border-radius: 10px; padding: 8px 10px; font-weight: 700; margin: 8px 0; }
+.portions { margin: 8px 0; }
+.portions input { width: 70px; padding: 6px; border-radius: 8px; border: 2px solid #e5e5e5; }
+.rating .star { font-size: 22px; cursor: pointer; color: #dcdcdc; }
+.rating .star.on { color: #ffc83d; }
+.allergy-editor { margin-top: 16px; text-align: left; }

@@ -1,0 +1,74 @@
+import { useEffect, useState } from "react";
+import { getRecipes, getMe } from "../api";
+import RecipeCard from "./RecipeCard";
+
+const GOALS = ["lose_weight", "gain_muscle", "body_recomp", "maintain"];
+const DIETS = ["vegan", "pescatarian", "vegetarian"];
+
+export default function RecipesTab() {
+  const [recipes, setRecipes] = useState([]);
+  const [goal, setGoal] = useState("");
+  const [diet, setDiet] = useState("");
+  const [q, setQ] = useState("");
+  const [myAllergens, setMyAllergens] = useState([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getMe()
+      .then((me) => setMyAllergens(me.allergies || []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const params = {};
+        if (goal) params.goal = goal;
+        if (diet) params.diet = diet;
+        if (q) params.q = q;
+        if (myAllergens.length) params.exclude = myAllergens.join(",");
+        setRecipes(await getRecipes(params));
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [goal, diet, q, myAllergens]);
+
+  return (
+    <div>
+      <h1>Recipes</h1>
+      <input
+        className="input"
+        placeholder="Search..."
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
+      <div className="filters">
+        <select value={goal} onChange={(e) => setGoal(e.target.value)}>
+          <option value="">Any goal</option>
+          {GOALS.map((g) => (
+            <option key={g} value={g}>{g}</option>
+          ))}
+        </select>
+        <select value={diet} onChange={(e) => setDiet(e.target.value)}>
+          <option value="">Any diet</option>
+          {DIETS.map((d) => (
+            <option key={d} value={d}>{d}</option>
+          ))}
+        </select>
+      </div>
+      {error && <p style={{ color: "red" }}>{error}</p>}
+      {loading && <p className="sub">Loading recipes…</p>}
+      {!loading && recipes.length === 0 && !error && <p className="sub">No recipes match.</p>}
+      {recipes.map((r) => (
+        <RecipeCard key={r.id} recipe={r} myAllergens={myAllergens} />
+      ))}
+    </div>
+  );
+}
