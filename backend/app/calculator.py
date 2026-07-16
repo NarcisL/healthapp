@@ -3,6 +3,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
+ACTIVITY_LEVELS = {
+    "sedentary": 1.2,
+    "light": 1.375,
+    "moderate": 1.55,
+    "active": 1.725,
+    "very_active": 1.9,
+}
+
+
+def activity_multiplier(activity: str) -> float:
+    return ACTIVITY_LEVELS.get(activity, 1.2)
+
+
 @dataclass
 class MacroResult:
     bmr: float

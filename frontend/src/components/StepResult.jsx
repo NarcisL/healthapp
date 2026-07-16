@@ -1,4 +1,4 @@
-export default function StepResult({ result, onRestart }) {
+export default function StepResult({ result, onRestart, onViewProfile }) {
   const total = result.protein_g * 4 + result.carbs_g * 4 + result.fat_g * 9;
   const pPct = Math.round((result.protein_g * 4 / total) * 100);
   const cPct = Math.round((result.carbs_g * 4 / total) * 100);
@@ -25,6 +25,7 @@ export default function StepResult({ result, onRestart }) {
       <p className="sub" style={{ marginTop: 16 }}>
         BMR {Math.round(result.bmr)} · TDEE {Math.round(result.tdee)}
       </p>
+      <button className="btn" onClick={onViewProfile}>View profile &amp; progress</button>
       <button className="btn ghost" onClick={onRestart}>Start over</button>
     </>
   );
