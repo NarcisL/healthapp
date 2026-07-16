@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/  # uncomment to ignore the venv; currently committed in plan scope
+
+# Node / frontend
+node_modules/
+dist/
+frontend/.idea/
+
+# Test artifacts
+*.e2e.json
+backend/calc.json
+backend/recipes*.json
+backend/veg.json
+backend/all.json
+backend/rate.json
+
+# OS
+Thumbs.db
+.DS_Store
