@@ -1,0 +1,105 @@
+:root {
+  --green: #58cc02;
+  --green-dark: #46a302;
+  --purple: #6c5ce7;
+  --blue: #1cb0f6;
+  --ink: #3c3c3c;
+  --muted: #afafaf;
+  --bg: #f7f9fb;
+  --card: #ffffff;
+  --radius: 16px;
+  --shadow: 0 4px 0 rgba(0,0,0,0.08);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Nunito", "Baloo 2", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+.app {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  width: 100%;
+  max-width: 460px;
+  padding: 28px;
+  text-align: center;
+}
+h1 { font-size: 28px; margin: 0 0 8px; }
+.sub { color: var(--muted); margin: 0 0 24px; }
+.btn {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--green);
+  box-shadow: 0 4px 0 var(--green-dark);
+  cursor: pointer;
+  margin-top: 12px;
+  transition: transform .05s ease;
+}
+.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--green-dark); }
+.btn.purple { background: var(--purple); box-shadow: 0 4px 0 #5649c4; }
+.btn.blue { background: var(--blue); box-shadow: 0 4px 0 #1492cf; }
+.btn.ghost { background: #e5e5e5; color: var(--ink); box-shadow: 0 4px 0 #c9c9c9; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.input {
+  width: 100%;
+  border: 2px solid #e5e5e5;
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 18px;
+  margin-top: 8px;
+  outline: none;
+}
+.input:focus { border-color: var(--blue); }
+.choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.choice {
+  border: 2px solid #e5e5e5;
+  border-radius: 14px;
+  padding: 18px 10px;
+  font-weight: 800;
+  cursor: pointer;
+  background: #fff;
+}
+.choice.selected { border-color: var(--green); background: #f0ffe6; }
+.progress {
+  height: 12px;
+  background: #e5e5e5;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.progress > div {
+  height: 100%;
+  background: var(--green);
+  transition: width .3s ease;
+}
+.calorie-hero {
+  font-size: 56px;
+  font-weight: 900;
+  color: var(--green);
+  margin: 12px 0;
+}
+.macro {
+  text-align: left;
+  margin: 14px 0;
+}
+.macro .label { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 6px; }
+.bar { height: 14px; border-radius: 999px; background: #eef; overflow: hidden; }
+.bar > div { height: 100%; }
+.bar.protein > div { background: var(--green); }
+.bar.carbs   > div { background: var(--blue); }
+.bar.fat     > div { background: var(--purple); }
