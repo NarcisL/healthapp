@@ -11,14 +11,36 @@ def _tok():
     return client.post("/auth/login", json={"username": u, "password": "workoutpass1"}).json()["access_token"]
 
 
-def test_create_and_list_workout():
+def test_create_workout_session():
     h = {"Authorization": f"Bearer {_tok()}"}
-    body = {"date": "2026-07-17", "exercise": "Bench press", "sets": 3, "reps": 10, "weight_kg": 60}
+    body = {
+        "date": "2026-07-17",
+        "exercises": [
+            {"name": "Bench press", "sets": [
+                {"reps": 10, "weight_kg": 60},
+                {"reps": 8, "weight_kg": 65},
+            ]},
+            {"name": "Squat", "sets": [
+                {"reps": 5, "weight_kg": 100},
+            ]},
+        ],
+    }
     r = client.post("/workouts", json=body, headers=h)
-    assert r.status_code == 200 and r.json()["exercise"] == "Bench press"
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["date"] == "2026-07-17"
+    assert len(data["exercises"]) == 2
+    bench = next(e for e in data["exercises"] if e["name"] == "Bench press")
+    assert len(bench["sets"]) == 2
+    assert bench["sets"][0]["reps"] == 10 and bench["sets"][0]["weight_kg"] == 60
+
+
+def test_list_workout_sessions_nested():
+    h = {"Authorization": f"Bearer {_tok()}"}
     lst = client.get("/workouts?date=2026-07-17", headers=h).json()
-    assert len(lst) >= 1 and lst[0]["sets"] == 3
+    assert len(lst) >= 1
+    assert all("exercises" in s and isinstance(s["exercises"], list) for s in lst)
 
 
 def test_workout_requires_auth():
-    assert client.post("/workouts", json={"date": "2026-07-17", "exercise": "x", "sets": 1, "reps": 1, "weight_kg": 0}).status_code == 401
+    assert client.post("/workouts", json={"date": "2026-07-17", "exercises": []}).status_code == 401

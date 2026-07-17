@@ -117,6 +117,12 @@ export async function rateRecipe(id, stars) {
   return res.json();
 }
 
+export async function getRecipe(id) {
+  const res = await fetch(`${BASE}/recipes/${id}`, { headers: authHeader() });
+  if (!res.ok) throw new Error("Failed to load recipe");
+  return res.json();
+}
+
 // ---------- recipe admin (admin only) ----------
 export async function createRecipe(payload) {
   const res = await fetch(`${BASE}/recipes`, { method: "POST", headers: jsonHeaders(), body: JSON.stringify(payload) });

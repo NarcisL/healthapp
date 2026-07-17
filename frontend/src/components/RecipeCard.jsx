@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { rateRecipe, token } from "../api";
 
-export default function RecipeCard({ recipe, myAllergens = [] }) {
+export default function RecipeCard({ recipe, myAllergens = [], onOpen }) {
   const [portions, setPortions] = useState(recipe.base_portions);
   const [rating, setRating] = useState(recipe.my_rating || 0);
   const [avg, setAvg] = useState(recipe.avg_rating);
   const [count, setCount] = useState(recipe.rating_count);
   const warns = (recipe.allergens || []).filter((a) => myAllergens.includes(a));
 
-  const rate = async (stars) => {
+  const rate = async (e, stars) => {
+    e.stopPropagation();
     if (!token()) return;
     try {
       const updated = await rateRecipe(recipe.id, stars);
@@ -23,8 +24,15 @@ export default function RecipeCard({ recipe, myAllergens = [] }) {
   };
 
   return (
-    <div className="recipe-card">
+    <div
+      className="recipe-card"
+      onClick={() => onOpen?.(recipe.id)}
+      style={{ cursor: "pointer" }}
+    >
       <h3>{recipe.title}</h3>
+      {recipe.image_url && (
+        <img className="recipe-img" src={recipe.image_url} alt={recipe.title} />
+      )}
       <p className="sub">{recipe.description}</p>
       <div className="tags">
         {(recipe.tags || []).map((t) => (
@@ -40,6 +48,7 @@ export default function RecipeCard({ recipe, myAllergens = [] }) {
           type="number"
           min="1"
           value={portions}
+          onClick={(e) => e.stopPropagation()}
           onChange={(e) => setPortions(Math.max(1, Number(e.target.value)))}
         />
         <span className="sub"> (base {recipe.base_portions})</span>
@@ -49,7 +58,7 @@ export default function RecipeCard({ recipe, myAllergens = [] }) {
           <span
             key={s}
             className={`star ${s <= rating ? "on" : ""}`}
-            onClick={() => rate(s)}
+            onClick={(e) => rate(e, s)}
           >★</span>
         ))}
         <span className="sub"> {avg ?? "-"} ({count})</span>

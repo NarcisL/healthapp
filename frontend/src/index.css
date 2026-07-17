@@ -121,6 +121,7 @@ h1 { font-size: 28px; margin: 0 0 8px; }
 .filters select { flex: 1; padding: 10px; border-radius: 10px; border: 2px solid #e5e5e5; font-size: 15px; }
 .recipe-card { border: 2px solid #eee; border-radius: 14px; padding: 16px; margin: 12px 0; text-align: left; }
 .recipe-card h3 { margin: 0 0 4px; }
+.recipe-img { width: 100%; height: 160px; object-fit: cover; border-radius: 12px; margin: 8px 0; background: #eef; }
 .tags { margin: 8px 0; }
 .tag { display: inline-block; background: #eaf7ff; color: #1a73e8; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 800; margin: 2px; }
 .allergy-warn { background: #fff3cd; color: #8a6d00; border-radius: 10px; padding: 8px 10px; font-weight: 700; margin: 8px 0; }
@@ -129,3 +130,13 @@ h1 { font-size: 28px; margin: 0 0 8px; }
 .rating .star { font-size: 22px; cursor: pointer; color: #dcdcdc; }
 .rating .star.on { color: #ffc83d; }
 .allergy-editor { margin-top: 16px; text-align: left; }
+.recipe-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 520px) { .recipe-grid { grid-template-columns: 1fr 1fr; } }
+.tabs { position: sticky; top: 0; background: var(--card); z-index: 5; padding-bottom: 8px; }
+.tab { transition: all .15s ease; }
+.card { animation: pop .25s ease; }
+@keyframes pop { from { transform: scale(.98); opacity: .6; } to { transform: scale(1); opacity: 1; } }
+.recipe-card:hover { border-color: var(--blue); }
+.detail-modal { text-align: left; border: 2px solid #eee; border-radius: 16px; padding: 18px; margin: 12px 0; }
+.ingredient-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f0f0f0; }
+.macro-pill { display: inline-block; background: #eaf7ff; color: #1a73e8; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 800; margin: 2px; }

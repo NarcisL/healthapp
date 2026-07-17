@@ -268,18 +268,23 @@ def create_condition(db: Session, name: str, excluded_tags: list[str] = None):
 
 
 # ---------- workout log ----------
-def create_workout(db: Session, user_id: int, data) -> models.WorkoutLog:
-    w = models.WorkoutLog(user_id=user_id, date=data.date, exercise=data.exercise,
-                          sets=data.sets, reps=data.reps, weight_kg=data.weight_kg)
-    db.add(w); db.commit(); db.refresh(w)
-    return w
+def create_workout_session(db: Session, user_id: int, data) -> models.WorkoutSession:
+    s = models.WorkoutSession(user_id=user_id, date=data.date)
+    db.add(s); db.flush()
+    for i, ex in enumerate(data.exercises):
+        e = models.WorkoutExercise(session_id=s.id, name=ex.name, order_idx=i)
+        db.add(e); db.flush()
+        for st in ex.sets:
+            db.add(models.WorkoutSet(exercise_id=e.id, reps=st.reps, weight_kg=st.weight_kg))
+    db.commit(); db.refresh(s)
+    return s
 
 
-def list_workouts(db: Session, user_id: int, date: str | None = None):
-    q = db.query(models.WorkoutLog).filter(models.WorkoutLog.user_id == user_id)
+def list_workout_sessions(db: Session, user_id: int, date: str | None = None):
+    q = db.query(models.WorkoutSession).filter(models.WorkoutSession.user_id == user_id)
     if date:
-        q = q.filter(models.WorkoutLog.date == date)
-    return q.order_by(models.WorkoutLog.id.desc()).all()
+        q = q.filter(models.WorkoutSession.date == date)
+    return q.order_by(models.WorkoutSession.date.desc()).all()
 
 
 # ---------- calorie log ----------
@@ -290,11 +295,15 @@ def upsert_calorie(db: Session, user_id: int, data):
     ).first()
     if existing:
         existing.kcal = data.kcal
+        existing.protein_g = data.protein_g
+        existing.carbs_g = data.carbs_g
+        existing.fat_g = data.fat_g
         existing.note = data.note
         row = existing
     else:
         row = models.CalorieLog(user_id=user_id, date=data.date,
-                                 kcal=data.kcal, note=data.note)
+                                 kcal=data.kcal, protein_g=data.protein_g,
+                                 carbs_g=data.carbs_g, fat_g=data.fat_g, note=data.note)
         db.add(row)
     db.commit(); db.refresh(row)
     return row

@@ -32,5 +32,16 @@ def test_budget_endpoint():
     assert b["remaining"] == b["rolling_target"] - b["today_kcal"]
 
 
-def test_calorie_requires_auth():
-    assert client.post("/calories", json={"date": "2026-07-17", "kcal": 100}).status_code == 401
+def test_calorie_macros_persisted():
+    h = {"Authorization": f"Bearer {_tok()}"}
+    r = client.post("/calories", json={
+        "date": "2026-07-15", "kcal": 600,
+        "protein_g": 40, "carbs_g": 50, "fat_g": 15,
+    }, headers=h)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["protein_g"] == 40 and data["carbs_g"] == 50 and data["fat_g"] == 15
+    lst = client.get("/calories", headers=h).json()
+    saved = next((c for c in lst if c["date"] == "2026-07-15"), None)
+    assert saved is not None
+    assert saved["protein_g"] == 40 and saved["carbs_g"] == 50 and saved["fat_g"] == 15

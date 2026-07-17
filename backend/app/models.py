@@ -121,13 +121,27 @@ class Rating(Base):
     stars = Column(Integer, nullable=False)  # 1..5
 
 
-class WorkoutLog(Base):
-    __tablename__ = "workout_logs"
+class WorkoutSession(Base):
+    __tablename__ = "workout_sessions"
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     date = Column(String(10), nullable=False)  # YYYY-MM-DD
-    exercise = Column(String(120), nullable=False)
-    sets = Column(Integer, nullable=False, default=1)
+    exercises = relationship("WorkoutExercise", cascade="all, delete-orphan")
+
+
+class WorkoutExercise(Base):
+    __tablename__ = "workout_exercises"
+    id = Column(Integer, primary_key=True)
+    session_id = Column(Integer, ForeignKey("workout_sessions.id"), nullable=False)
+    name = Column(String(120), nullable=False)
+    order_idx = Column(Integer, default=0)
+    sets = relationship("WorkoutSet", cascade="all, delete-orphan")
+
+
+class WorkoutSet(Base):
+    __tablename__ = "workout_sets"
+    id = Column(Integer, primary_key=True)
+    exercise_id = Column(Integer, ForeignKey("workout_exercises.id"), nullable=False)
     reps = Column(Integer, nullable=False, default=1)
     weight_kg = Column(Float, nullable=False, default=0)
 
@@ -138,4 +152,7 @@ class CalorieLog(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     date = Column(String(10), nullable=False)  # YYYY-MM-DD
     kcal = Column(Float, nullable=False, default=0)
+    protein_g = Column(Float, nullable=False, default=0)
+    carbs_g = Column(Float, nullable=False, default=0)
+    fat_g = Column(Float, nullable=False, default=0)
     note = Column(String(300), default="")

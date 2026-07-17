@@ -51,3 +51,18 @@ def test_condition_excludes_sugary():
     assert all("sugary" not in r["tags"] for r in filtered)
     if has_sugary_normal:
         assert len(filtered) < len(normal)
+
+
+def test_get_single_recipe():
+    tok = _token("singleuser1")
+    h = {"Authorization": f"Bearer {tok}"}
+    all_r = client.get("/recipes", headers=h).json()
+    rid = all_r[0]["id"]
+    one = client.get(f"/recipes/{rid}", headers=h).json()
+    assert one["id"] == rid
+    assert "instructions" in one
+    assert isinstance(one["ingredients"], list)
+
+
+def test_get_single_recipe_requires_auth():
+    assert client.get("/recipes/1").status_code == 401

@@ -11,13 +11,13 @@ from app.schemas import (ProfileIn, ResultOut, SnapshotIn, SnapshotOut,
                          RegisterIn, LoginIn, TokenOut, MeOut, AllergiesIn,
                          ConditionsIn,
                          RecipeCreate, RecipeOut, RateIn,
-                         WorkoutIn, WorkoutOut, CalorieIn, CalorieOut)
+                         WorkoutSessionIn, WorkoutSessionOut, WorkoutExerciseOut, WorkoutSetOut, CalorieIn, CalorieOut)
 from app.crud import (create_profile, get_latest, add_snapshot, list_snapshots,
                       create_user, authenticate_user, update_allergies,
                       update_conditions,
                       create_recipe, list_recipes, get_recipe_out, rate_recipe,
                       update_recipe, delete_recipe,
-                      create_condition, create_workout, list_workouts,
+                      create_condition, create_workout_session, list_workout_sessions,
                       upsert_calorie, list_calories, latest_target_calories)
 from app.calculator import rolling_target
 
@@ -145,6 +145,15 @@ def recipes_get(goal: str | None = None, diet: str | None = None,
                          exclude_allergens=final_exclude, q=q,
                          user_id=user.id, exclude_conditions=exclude_conditions)
 
+@app.get("/recipes/{recipe_id}", response_model=RecipeOut)
+def recipe_detail(recipe_id: int,
+                  user: models.User = Depends(get_current_user),
+                  db: Session = Depends(get_db)):
+    out = get_recipe_out(db, recipe_id, user.id)
+    if out is None:
+        raise HTTPException(status_code=404, detail="recipe not found")
+    return out
+
 @app.post("/recipes", response_model=RecipeOut)
 def recipes_post(data: RecipeCreate,
                  user: models.User = Depends(get_admin_user),
@@ -186,22 +195,26 @@ def health():
 
 
 # ---------- workout log ----------
-@app.post("/workouts", response_model=WorkoutOut)
-def create_workout_entry(data: WorkoutIn,
+@app.post("/workouts", response_model=WorkoutSessionOut)
+def create_workout_entry(data: WorkoutSessionIn,
                          user: models.User = Depends(get_current_user),
                          db: Session = Depends(get_db)):
-    w = create_workout(db, user.id, data)
-    return WorkoutOut(id=w.id, user_id=w.user_id, date=w.date, exercise=w.exercise,
-                      sets=w.sets, reps=w.reps, weight_kg=w.weight_kg)
+    s = create_workout_session(db, user.id, data)
+    return WorkoutSessionOut(id=s.id, user_id=s.user_id, date=s.date,
+        exercises=[WorkoutExerciseOut(id=e.id, name=e.name,
+            sets=[WorkoutSetOut(id=st.id, reps=st.reps, weight_kg=st.weight_kg) for st in e.sets])
+            for e in s.exercises])
 
 
-@app.get("/workouts", response_model=list[WorkoutOut])
+@app.get("/workouts", response_model=list[WorkoutSessionOut])
 def get_workouts(date: str | None = None,
                  user: models.User = Depends(get_current_user),
                  db: Session = Depends(get_db)):
-    rows = list_workouts(db, user.id, date=date)
-    return [WorkoutOut(id=w.id, user_id=w.user_id, date=w.date, exercise=w.exercise,
-                       sets=w.sets, reps=w.reps, weight_kg=w.weight_kg) for w in rows]
+    rows = list_workout_sessions(db, user.id, date=date)
+    return [WorkoutSessionOut(id=s.id, user_id=s.user_id, date=s.date,
+        exercises=[WorkoutExerciseOut(id=e.id, name=e.name,
+            sets=[WorkoutSetOut(id=st.id, reps=st.reps, weight_kg=st.weight_kg) for st in e.sets])
+            for e in s.exercises]) for s in rows]
 
 
 # ---------- calorie log ----------
@@ -210,7 +223,8 @@ def log_calories(data: CalorieIn,
                  user: models.User = Depends(get_current_user),
                  db: Session = Depends(get_db)):
     c = upsert_calorie(db, user.id, data)
-    return CalorieOut(id=c.id, user_id=c.user_id, date=c.date, kcal=c.kcal, note=c.note)
+    return CalorieOut(id=c.id, user_id=c.user_id, date=c.date, kcal=c.kcal,
+                      protein_g=c.protein_g, carbs_g=c.carbs_g, fat_g=c.fat_g, note=c.note)
 
 
 @app.get("/calories", response_model=list[CalorieOut])
@@ -218,7 +232,8 @@ def get_calories(days: int = 7,
                  user: models.User = Depends(get_current_user),
                  db: Session = Depends(get_db)):
     rows = list_calories(db, user.id, days=days)
-    return [CalorieOut(id=c.id, user_id=c.user_id, date=c.date, kcal=c.kcal, note=c.note) for c in rows]
+    return [CalorieOut(id=c.id, user_id=c.user_id, date=c.date, kcal=c.kcal,
+                       protein_g=c.protein_g, carbs_g=c.carbs_g, fat_g=c.fat_g, note=c.note) for c in rows]
 
 
 @app.get("/calories/budget")

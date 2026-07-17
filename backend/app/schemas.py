@@ -105,20 +105,40 @@ class RecipeOut(BaseModel):
 class RateIn(BaseModel):
     stars: int = Field(..., ge=1, le=5)
 
-class WorkoutIn(BaseModel):
-    date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
-    exercise: str = Field(..., min_length=1, max_length=120)
-    sets: int = Field(..., ge=1, le=100)
+class WorkoutSetIn(BaseModel):
     reps: int = Field(..., ge=1, le=1000)
-    weight_kg: float = Field(..., ge=0, le=2000)
+    weight_kg: float = Field(0, ge=0, le=2000)
 
-class WorkoutOut(WorkoutIn):
+class WorkoutExerciseIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    sets: list[WorkoutSetIn] = []
+
+class WorkoutSessionIn(BaseModel):
+    date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    exercises: list[WorkoutExerciseIn] = []
+
+class WorkoutSetOut(BaseModel):
+    id: int
+    reps: int
+    weight_kg: float
+
+class WorkoutExerciseOut(BaseModel):
+    id: int
+    name: str
+    sets: list[WorkoutSetOut] = []
+
+class WorkoutSessionOut(BaseModel):
     id: int
     user_id: int
+    date: str
+    exercises: list[WorkoutExerciseOut] = []
 
 class CalorieIn(BaseModel):
     date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
     kcal: float = Field(..., ge=0, le=20000)
+    protein_g: float = Field(0, ge=0, le=2000)
+    carbs_g: float = Field(0, ge=0, le=2000)
+    fat_g: float = Field(0, ge=0, le=2000)
     note: str = ""
 
 class CalorieOut(CalorieIn):
