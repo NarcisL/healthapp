@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { getLatestProfile, getHistory, postSnapshot, getMe, updateAllergies } from "../api";
+import { getLatestProfile, getHistory, postSnapshot, getMe, updateAllergies, updateConditions } from "../api";
+
+const AVAILABLE_CONDITIONS = ["diabetes", "hypertension"];
 
 export default function ProfileTab() {
   const [profile, setProfile] = useState(null);
@@ -7,6 +9,7 @@ export default function ProfileTab() {
   const [height, setHeight] = useState("");
   const [weight, setWeight] = useState("");
   const [allergies, setAllergies] = useState("");
+  const [conditions, setConditions] = useState([]);
   const [savedMsg, setSavedMsg] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -18,7 +21,10 @@ export default function ProfileTab() {
       setProfile(p);
       setHistory(h);
       if (p) { setHeight(String(p.height_cm)); setWeight(String(p.weight_kg)); }
-      if (me) setAllergies((me.allergies || []).join(", "));
+      if (me) {
+        setAllergies((me.allergies || []).join(", "));
+        setConditions(me.conditions || []);
+      }
     } catch (e) {
       setError(e.message);
     } finally {
@@ -48,6 +54,22 @@ export default function ProfileTab() {
     } catch (e) {
       setError(e.message);
     }
+  };
+
+  const saveConditions = async () => {
+    setError("");
+    try {
+      await updateConditions(conditions);
+      setSavedMsg("Saved");
+      setTimeout(() => setSavedMsg(""), 1500);
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const toggleCondition = (c) => {
+    setConditions((prev) =>
+      prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]);
   };
 
   if (loading) return <div className="sub">Loading…</div>;
@@ -90,6 +112,17 @@ export default function ProfileTab() {
         onChange={(e) => setAllergies(e.target.value)} />
       <button className="btn" onClick={saveAllergies}>Save allergies</button>
       {savedMsg && <span className="sub"> {savedMsg}</span>}
+
+      <h1 style={{ fontSize: 20, marginTop: 24 }}>Medical conditions</h1>
+      <p className="sub">Hides recipes that conflict with your condition (e.g. diabetes → sugary foods).</p>
+      <div className="filters">
+        {AVAILABLE_CONDITIONS.map((c) => (
+          <label key={c} style={{ display: "inline-flex", alignItems: "center", marginRight: 12 }}>
+            <input type="checkbox" checked={conditions.includes(c)} onChange={() => toggleCondition(c)} /> {c}
+          </label>
+        ))}
+      </div>
+      <button className="btn" onClick={saveConditions}>Save conditions</button>
 
       <h1 style={{ fontSize: 20, marginTop: 24 }}>Progress</h1>
       {weightChange !== 0 && (

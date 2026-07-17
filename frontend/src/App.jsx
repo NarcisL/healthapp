@@ -11,15 +11,19 @@ import StepLoading from "./components/StepLoading";
 import StepResult from "./components/StepResult";
 import ProfileTab from "./components/ProfileTab";
 import RecipesTab from "./components/RecipesTab";
+import WorkoutTab from "./components/WorkoutTab";
+import CalorieTab from "./components/CalorieTab";
+import AdminRecipesTab from "./components/AdminRecipesTab";
 import AuthScreen from "./components/AuthScreen";
-import { calculateProfile, isLoggedIn, logout, getLatestProfile } from "./api";
+import { calculateProfile, isLoggedIn, logout, getLatestProfile, getMe } from "./api";
 
 const TOTAL = 8; // name, gender, age, height, weight, activity, goal, review
 
 export default function App() {
-  const [view, setView] = useState("calc"); // "calc" | "profile" | "recipes"
+  const [view, setView] = useState("calc"); // "calc" | "profile" | "recipes" | "workout" | "calorie" | "admin"
   const [loggedIn, setLoggedIn] = useState(isLoggedIn());
   const [hasProfile, setHasProfile] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
     name: "", gender: "", age: "", height_cm: "", weight_kg: "", activity: "", goal: "",
@@ -55,6 +59,7 @@ export default function App() {
     logout();
     setLoggedIn(false);
     setHasProfile(false);
+    setIsAdmin(false);
     setView("calc");
     setStep(0);
   };
@@ -64,12 +69,13 @@ export default function App() {
     setResult(null); setStep(0);
   };
 
-  // When logged in, check whether a profile already exists (so Profile/Recipes tabs appear).
+  // When logged in, check whether a profile already exists and load admin flag.
   const checkProfile = async () => {
     if (!loggedIn) return;
     try {
-      const p = await getLatestProfile();
+      const [p, me] = await Promise.all([getLatestProfile(), getMe()]);
       if (p) setHasProfile(true);
+      if (me) setIsAdmin(!!me.is_admin);
     } catch {
       /* ignore */
     }
@@ -97,6 +103,15 @@ export default function App() {
               {hasProfile && (
                 <button className={`tab ${view === "recipes" ? "active" : ""}`} onClick={() => setView("recipes")}>Recipes</button>
               )}
+              {hasProfile && (
+                <button className={`tab ${view === "workout" ? "active" : ""}`} onClick={() => setView("workout")}>Workout</button>
+              )}
+              {hasProfile && (
+                <button className={`tab ${view === "calorie" ? "active" : ""}`} onClick={() => setView("calorie")}>Calories</button>
+              )}
+              {isAdmin && (
+                <button className={`tab ${view === "admin" ? "active" : ""}`} onClick={() => setView("admin")}>Admin</button>
+              )}
             </div>
 
             {view === "calc" && (
@@ -119,6 +134,9 @@ export default function App() {
 
             {view === "profile" && <ProfileTab />}
             {view === "recipes" && <RecipesTab />}
+            {view === "workout" && <WorkoutTab />}
+            {view === "calorie" && <CalorieTab />}
+            {view === "admin" && isAdmin && <AdminRecipesTab />}
           </>
         )}
       </div>

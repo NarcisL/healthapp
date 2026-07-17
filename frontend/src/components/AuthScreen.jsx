@@ -5,14 +5,20 @@ export default function AuthScreen({ onDone }) {
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
 
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    if (mode === "register") {
+      if (username.length < 6) { setError("Username must be at least 6 characters"); return; }
+      if (password.length < 8) { setError("Password must be at least 8 characters"); return; }
+      if (password !== confirm) { setError("Passwords do not match"); return; }
+    }
     try {
       if (mode === "login") await login(username, password);
-      else await register(username, password);
+      else await register(username, password, confirm);
       onDone?.();
     } catch (err) {
       setError(err.message);
@@ -24,17 +30,26 @@ export default function AuthScreen({ onDone }) {
       <h1>{mode === "login" ? "Welcome back" : "Create account"}</h1>
       <input
         className="input"
-        placeholder="Username"
+        placeholder="Username (min 6)"
         value={username}
         onChange={(e) => setUsername(e.target.value)}
       />
       <input
         className="input"
         type="password"
-        placeholder="Password"
+        placeholder="Password (min 8)"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
+      {mode === "register" && (
+        <input
+          className="input"
+          type="password"
+          placeholder="Confirm password"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+        />
+      )}
       {error && <p style={{ color: "red" }}>{error}</p>}
       <button className="btn" type="submit">
         {mode === "login" ? "Log in" : "Sign up"}

@@ -20,13 +20,17 @@ export function logout() {
 }
 
 // ---------- auth ----------
-export async function register(username, password) {
+export async function register(username, password, confirm_password) {
   const res = await fetch(`${BASE}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, confirm_password }),
   });
-  if (!res.ok) throw new Error("Registration failed");
+  if (!res.ok) {
+    let msg = "Registration failed";
+    try { const b = await res.json(); if (b.detail) msg = b.detail; } catch {}
+    throw new Error(msg);
+  }
   const body = await res.json();
   localStorage.setItem("token", body.access_token);
   return body;
@@ -110,5 +114,63 @@ export async function rateRecipe(id, stars) {
     body: JSON.stringify({ stars }),
   });
   if (!res.ok) throw new Error("Rating failed");
+  return res.json();
+}
+
+// ---------- recipe admin (admin only) ----------
+export async function createRecipe(payload) {
+  const res = await fetch(`${BASE}/recipes`, { method: "POST", headers: jsonHeaders(), body: JSON.stringify(payload) });
+  if (!res.ok) throw new Error("Create failed");
+  return res.json();
+}
+export async function updateRecipe(id, payload) {
+  const res = await fetch(`${BASE}/recipes/${id}`, { method: "PUT", headers: jsonHeaders(), body: JSON.stringify(payload) });
+  if (!res.ok) throw new Error("Update failed");
+  return res.json();
+}
+export async function deleteRecipe(id) {
+  const res = await fetch(`${BASE}/recipes/${id}`, { method: "DELETE", headers: jsonHeaders() });
+  if (!res.ok) throw new Error("Delete failed");
+  return res.json();
+}
+
+// ---------- conditions ----------
+export async function updateConditions(conditions) {
+  const res = await fetch(`${BASE}/users/me/conditions`, {
+    method: "PATCH",
+    headers: jsonHeaders(),
+    body: JSON.stringify({ conditions }),
+  });
+  if (!res.ok) throw new Error("Failed to update conditions");
+  return res.json();
+}
+
+// ---------- workouts ----------
+export async function logWorkout(payload) {
+  const res = await fetch(`${BASE}/workouts`, { method: "POST", headers: jsonHeaders(), body: JSON.stringify(payload) });
+  if (!res.ok) throw new Error("Log failed");
+  return res.json();
+}
+export async function getWorkouts(date) {
+  const qs = date ? `?date=${date}` : "";
+  const res = await fetch(`${BASE}/workouts${qs}`, { headers: authHeader() });
+  if (!res.ok) throw new Error("Load failed");
+  return res.json();
+}
+
+// ---------- calories ----------
+export async function logCalories(payload) {
+  const res = await fetch(`${BASE}/calories`, { method: "POST", headers: jsonHeaders(), body: JSON.stringify(payload) });
+  if (!res.ok) throw new Error("Log failed");
+  return res.json();
+}
+export async function getCalories(days = 7) {
+  const res = await fetch(`${BASE}/calories?days=${days}`, { headers: authHeader() });
+  if (!res.ok) throw new Error("Load failed");
+  return res.json();
+}
+export async function getBudget() {
+  const res = await fetch(`${BASE}/calories/budget`, { headers: authHeader() });
+  if (!res.ok) throw new Error("Load failed");
   return res.json();
 }

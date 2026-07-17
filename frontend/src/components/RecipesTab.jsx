@@ -11,12 +11,16 @@ export default function RecipesTab() {
   const [diet, setDiet] = useState("");
   const [q, setQ] = useState("");
   const [myAllergens, setMyAllergens] = useState([]);
+  const [myConditions, setMyConditions] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getMe()
-      .then((me) => setMyAllergens(me.allergies || []))
+      .then((me) => {
+        setMyAllergens(me.allergies || []);
+        setMyConditions(me.conditions || []);
+      })
       .catch(() => {});
   }, []);
 
@@ -30,6 +34,7 @@ export default function RecipesTab() {
         if (diet) params.diet = diet;
         if (q) params.q = q;
         if (myAllergens.length) params.exclude = myAllergens.join(",");
+        if (myConditions.length) params.exclude_conditions = myConditions.join(",");
         setRecipes(await getRecipes(params));
       } catch (e) {
         setError(e.message);
@@ -38,7 +43,7 @@ export default function RecipesTab() {
       }
     };
     load();
-  }, [goal, diet, q, myAllergens]);
+  }, [goal, diet, q, myAllergens, myConditions]);
 
   return (
     <div>
