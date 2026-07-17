@@ -1,0 +1,36 @@
+from fastapi.testclient import TestClient
+from app.main import app
+from app.database import init_db
+init_db()
+client = TestClient(app)
+
+
+def _tok():
+    u = "cal_user"
+    client.post("/auth/register", json={"username": u, "password": "caloriepass1", "confirm_password": "caloriepass1"})
+    return client.post("/auth/login", json={"username": u, "password": "caloriepass1"}).json()["access_token"]
+
+
+def test_upsert_calorie():
+    h = {"Authorization": f"Bearer {_tok()}"}
+    r1 = client.post("/calories", json={"date": "2026-07-17", "kcal": 600}, headers=h)
+    assert r1.status_code == 200 and r1.json()["kcal"] == 600
+    r2 = client.post("/calories", json={"date": "2026-07-17", "kcal": 800}, headers=h)
+    assert r2.json()["kcal"] == 800
+    lst = client.get("/calories", headers=h).json()
+    same_day = [c for c in lst if c["date"] == "2026-07-17"]
+    assert len(same_day) == 1
+
+
+def test_budget_endpoint():
+    h = {"Authorization": f"Bearer {_tok()}"}
+    client.post("/calculate", json={"name": "C", "gender": "male", "age": 30,
+        "height_cm": 180, "weight_kg": 80, "goal": "maintain"}, headers=h)
+    client.post("/calories", json={"date": "2026-07-16", "kcal": 600}, headers=h)
+    b = client.get("/calories/budget", headers=h).json()
+    assert b["rolling_target"] > 0
+    assert b["remaining"] == b["rolling_target"] - b["today_kcal"]
+
+
+def test_calorie_requires_auth():
+    assert client.post("/calories", json={"date": "2026-07-17", "kcal": 100}).status_code == 401

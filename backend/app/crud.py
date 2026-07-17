@@ -12,6 +12,18 @@ def create_user(db: Session, username: str, password: str):
     db.add(user); db.commit(); db.refresh(user)
     return user
 
+
+def create_admin(db: Session, username: str, password: str) -> models.User | None:
+    if db.query(models.User).filter(models.User.username == username).first():
+        return None
+    user = models.User(
+        username=username,
+        password_hash=hash_password(password),
+        is_admin=True,
+    )
+    db.add(user); db.commit(); db.refresh(user)
+    return user
+
 def authenticate_user(db: Session, username: str, password: str):
     user = db.query(models.User).filter(models.User.username == username).first()
     if user is None or not verify_password(password, user.password_hash):
@@ -110,7 +122,7 @@ def _get_or_create_tag(db: Session, name: str):
     t = db.query(models.Tag).filter(models.Tag.name == name).first()
     if not t:
         t = models.Tag(name=name, category=_classify_tag(name))
-        db.add(t); db.commit(); db.refresh(t)
+        db.add(t)
     return t
 
 
@@ -118,12 +130,13 @@ def _get_or_create_allergen(db: Session, name: str):
     a = db.query(models.Allergen).filter(models.Allergen.name == name).first()
     if not a:
         a = models.Allergen(name=name)
-        db.add(a); db.commit(); db.refresh(a)
+        db.add(a)
     return a
 
 
 def create_recipe(db: Session, data) -> models.Recipe:
     r = models.Recipe(title=data.title, description=data.description,
+                      image_url=data.image_url, instructions=data.instructions,
                       base_portions=data.base_portions)
     db.add(r)
     db.flush()  # assign r.id before linking children
@@ -139,26 +152,77 @@ def create_recipe(db: Session, data) -> models.Recipe:
     return r
 
 
+def update_recipe(db: Session, recipe_id: int, data) -> models.Recipe | None:
+    r = db.query(models.Recipe).filter(models.Recipe.id == recipe_id).first()
+    if r is None:
+        return None
+    r.title = data.title
+    r.description = data.description
+    r.image_url = data.image_url
+    r.instructions = data.instructions
+    r.base_portions = data.base_portions
+    # replace ingredients
+    db.query(models.RecipeIngredient).filter(
+        models.RecipeIngredient.recipe_id == recipe_id
+    ).delete()
+    for ing in data.ingredients:
+        db.add(models.RecipeIngredient(
+            recipe_id=r.id, name=ing.name,
+            quantity=ing.quantity, unit=ing.unit,
+        ))
+    # replace tags + allergens
+    r.tags.clear()
+    for tag_name in data.tags:
+        r.tags.append(_get_or_create_tag(db, tag_name))
+    r.allergens.clear()
+    for a in data.allergens:
+        r.allergens.append(_get_or_create_allergen(db, a))
+    db.commit(); db.refresh(r)
+    return r
+
+
+def delete_recipe(db: Session, recipe_id: int) -> bool:
+    r = db.query(models.Recipe).filter(models.Recipe.id == recipe_id).first()
+    if r is None:
+        return False
+    db.delete(r)  # ingredients cascade via relationship cascade="all, delete-orphan"
+    db.commit()
+    return True
+
+
 def _recipe_to_out(db: Session, r: models.Recipe, user_id: int | None):
     tag_names = [t.name for t in r.tags]
     allergen_names = [a.name for a in r.allergens]
+    ingredients = [
+        {"name": i.name, "quantity": i.quantity, "unit": i.unit}
+        for i in r.ingredients
+    ]
     ratings = db.query(models.Rating).filter(models.Rating.recipe_id == r.id).all()
     avg = round(sum(x.stars for x in ratings) / len(ratings), 1) if ratings else None
     my = next((x.stars for x in ratings if x.user_id == user_id), None)
     return {
         "id": r.id, "title": r.title, "description": r.description,
-        "base_portions": r.base_portions, "tags": tag_names,
-        "allergens": allergen_names, "avg_rating": avg,
+        "image_url": r.image_url or "", "instructions": r.instructions or "",
+        "base_portions": r.base_portions, "ingredients": ingredients,
+        "tags": tag_names, "allergens": allergen_names, "avg_rating": avg,
         "rating_count": len(ratings), "my_rating": my,
     }
 
 
 def list_recipes(db: Session, goal=None, diet=None, exclude_allergens=None,
-                 q=None, user_id=None):
+                 q=None, user_id=None, exclude_conditions=None):
     qry = db.query(models.Recipe)
     if q:
         qry = qry.filter(models.Recipe.title.ilike(f"%{q}%"))
     recipes = qry.all()
+    # Build the set of diet tags to exclude from the requested conditions.
+    excluded_tag_set = set()
+    if exclude_conditions:
+        names = [c.strip() for c in exclude_conditions.split(",") if c.strip()]
+        conds = db.query(models.Condition).filter(models.Condition.name.in_(names)).all()
+        for cond in conds:
+            for t in cond.excluded_tags:
+                excluded_tag_set.add(t.name)
     out = []
     for r in recipes:
         tag_names = [t.name for t in r.tags]
@@ -168,6 +232,8 @@ def list_recipes(db: Session, goal=None, diet=None, exclude_allergens=None,
         if diet and diet not in tag_names:
             continue
         if exclude_allergens and any(a in allergen_names for a in exclude_allergens):
+            continue
+        if excluded_tag_set and any(t in excluded_tag_set for t in tag_names):
             continue
         out.append(_recipe_to_out(db, r, user_id))
     return out
@@ -180,6 +246,67 @@ def get_recipe_out(db: Session, recipe_id: int, user_id: int | None):
     return _recipe_to_out(db, r, user_id)
 
 
+def update_conditions(db: Session, user_id: int, conditions: list[str]):
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if user is None:
+        return None
+    user.conditions = conditions
+    db.commit(); db.refresh(user)
+    return user
+
+
+# ---------- conditions ----------
+def create_condition(db: Session, name: str, excluded_tags: list[str] = None):
+    c = db.query(models.Condition).filter(models.Condition.name == name).first()
+    if not c:
+        c = models.Condition(name=name)
+        db.add(c); db.flush()
+    for t in (excluded_tags or []):
+        c.excluded_tags.append(_get_or_create_tag(db, t))
+    db.commit(); db.refresh(c)
+    return c
+
+
+# ---------- workout log ----------
+def create_workout(db: Session, user_id: int, data) -> models.WorkoutLog:
+    w = models.WorkoutLog(user_id=user_id, date=data.date, exercise=data.exercise,
+                          sets=data.sets, reps=data.reps, weight_kg=data.weight_kg)
+    db.add(w); db.commit(); db.refresh(w)
+    return w
+
+
+def list_workouts(db: Session, user_id: int, date: str | None = None):
+    q = db.query(models.WorkoutLog).filter(models.WorkoutLog.user_id == user_id)
+    if date:
+        q = q.filter(models.WorkoutLog.date == date)
+    return q.order_by(models.WorkoutLog.id.desc()).all()
+
+
+# ---------- calorie log ----------
+def upsert_calorie(db: Session, user_id: int, data):
+    existing = db.query(models.CalorieLog).filter(
+        models.CalorieLog.user_id == user_id,
+        models.CalorieLog.date == data.date,
+    ).first()
+    if existing:
+        existing.kcal = data.kcal
+        existing.note = data.note
+        row = existing
+    else:
+        row = models.CalorieLog(user_id=user_id, date=data.date,
+                                 kcal=data.kcal, note=data.note)
+        db.add(row)
+    db.commit(); db.refresh(row)
+    return row
+
+
+def list_calories(db: Session, user_id: int, days: int = 7):
+    rows = db.query(models.CalorieLog).filter(
+        models.CalorieLog.user_id == user_id
+    ).order_by(models.CalorieLog.date.asc()).all()
+    return rows[-days:] if days else rows
+
+
 def rate_recipe(db: Session, recipe_id: int, user_id: int, stars: int):
     existing = db.query(models.Rating).filter(
         models.Rating.recipe_id == recipe_id,
@@ -190,3 +317,13 @@ def rate_recipe(db: Session, recipe_id: int, user_id: int, stars: int):
     else:
         db.add(models.Rating(recipe_id=recipe_id, user_id=user_id, stars=stars))
     db.commit()
+
+
+def latest_target_calories(db: Session, user_id: int) -> float:
+    from app import models as m
+    p = db.query(m.UserProfile).filter(m.UserProfile.user_id == user_id)\
+           .order_by(m.UserProfile.id.desc()).first()
+    if p is None:
+        return 0.0
+    r = db.query(m.CalcResult).filter(m.CalcResult.profile_id == p.id).first()
+    return r.target_calories if r else 0.0

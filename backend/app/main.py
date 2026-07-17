@@ -1,17 +1,25 @@
 # backend/app/main.py
+from datetime import date
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from app.database import SessionLocal, init_db
 from app import models
-from app.auth import create_token, get_current_user
+from app.auth import create_token, get_current_user, get_admin_user
 from app.schemas import (ProfileIn, ResultOut, SnapshotIn, SnapshotOut,
                          RegisterIn, LoginIn, TokenOut, MeOut, AllergiesIn,
-                         RecipeCreate, RecipeOut, RateIn)
+                         ConditionsIn,
+                         RecipeCreate, RecipeOut, RateIn,
+                         WorkoutIn, WorkoutOut, CalorieIn, CalorieOut)
 from app.crud import (create_profile, get_latest, add_snapshot, list_snapshots,
                       create_user, authenticate_user, update_allergies,
-                      create_recipe, list_recipes, get_recipe_out, rate_recipe)
+                      update_conditions,
+                      create_recipe, list_recipes, get_recipe_out, rate_recipe,
+                      update_recipe, delete_recipe,
+                      create_condition, create_workout, list_workouts,
+                      upsert_calorie, list_calories, latest_target_calories)
+from app.calculator import rolling_target
 
 init_db()
 app = FastAPI(title="Fitness Calorie API")
@@ -46,14 +54,24 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
 
 @app.get("/users/me", response_model=MeOut)
 def me(user: models.User = Depends(get_current_user)):
-    return MeOut(id=user.id, username=user.username, allergies=user.allergies or [])
+    return MeOut(id=user.id, username=user.username, is_admin=user.is_admin,
+                 allergies=user.allergies or [], conditions=user.conditions or [])
 
 @app.patch("/users/me/allergies", response_model=MeOut)
 def patch_allergies(data: AllergiesIn,
                     user: models.User = Depends(get_current_user),
                     db: Session = Depends(get_db)):
     u = update_allergies(db, user.id, data.allergies)
-    return MeOut(id=u.id, username=u.username, allergies=u.allergies or [])
+    return MeOut(id=u.id, username=u.username, is_admin=u.is_admin,
+                 allergies=u.allergies or [], conditions=u.conditions or [])
+
+@app.patch("/users/me/conditions", response_model=MeOut)
+def patch_conditions(data: ConditionsIn,
+                     user: models.User = Depends(get_current_user),
+                     db: Session = Depends(get_db)):
+    u = update_conditions(db, user.id, data.conditions)
+    return MeOut(id=u.id, username=u.username, is_admin=u.is_admin,
+                 allergies=u.allergies or [], conditions=u.conditions or [])
 
 # ---------- profile (auth + user-scoped) ----------
 @app.post("/calculate", response_model=ResultOut)
@@ -113,6 +131,7 @@ def profile_history(user: models.User = Depends(get_current_user),
 @app.get("/recipes", response_model=list[RecipeOut])
 def recipes_get(goal: str | None = None, diet: str | None = None,
                 exclude: str | None = None, q: str | None = None,
+                exclude_conditions: str | None = None,
                 user: models.User = Depends(get_current_user),
                 db: Session = Depends(get_db)):
     # Auto-exclude the user's own allergens by default, merged with any explicit param.
@@ -123,14 +142,33 @@ def recipes_get(goal: str | None = None, diet: str | None = None,
         exclude_list.extend([a.strip() for a in exclude.split(",") if a.strip()])
     final_exclude = exclude_list or None
     return list_recipes(db, goal=goal, diet=diet,
-                         exclude_allergens=final_exclude, q=q, user_id=user.id)
+                         exclude_allergens=final_exclude, q=q,
+                         user_id=user.id, exclude_conditions=exclude_conditions)
 
 @app.post("/recipes", response_model=RecipeOut)
 def recipes_post(data: RecipeCreate,
-                  user: models.User = Depends(get_current_user),
-                  db: Session = Depends(get_db)):
+                 user: models.User = Depends(get_admin_user),
+                 db: Session = Depends(get_db)):
     r = create_recipe(db, data)
-    return get_recipe_out(db, r.id, user.id)
+    return get_recipe_out(db, r.id, None)
+
+@app.put("/recipes/{recipe_id}", response_model=RecipeOut)
+def recipes_update(recipe_id: int, data: RecipeCreate,
+                   user: models.User = Depends(get_admin_user),
+                   db: Session = Depends(get_db)):
+    r = update_recipe(db, recipe_id, data)
+    if r is None:
+        raise HTTPException(status_code=404, detail="recipe not found")
+    return get_recipe_out(db, r.id, None)
+
+@app.delete("/recipes/{recipe_id}")
+def recipes_delete(recipe_id: int,
+                   user: models.User = Depends(get_admin_user),
+                   db: Session = Depends(get_db)):
+    ok = delete_recipe(db, recipe_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="recipe not found")
+    return {"deleted": recipe_id}
 
 @app.post("/recipes/{recipe_id}/rate", response_model=RecipeOut)
 def recipes_rate(recipe_id: int, data: RateIn,
@@ -145,3 +183,56 @@ def recipes_rate(recipe_id: int, data: RateIn,
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+# ---------- workout log ----------
+@app.post("/workouts", response_model=WorkoutOut)
+def create_workout_entry(data: WorkoutIn,
+                         user: models.User = Depends(get_current_user),
+                         db: Session = Depends(get_db)):
+    w = create_workout(db, user.id, data)
+    return WorkoutOut(id=w.id, user_id=w.user_id, date=w.date, exercise=w.exercise,
+                      sets=w.sets, reps=w.reps, weight_kg=w.weight_kg)
+
+
+@app.get("/workouts", response_model=list[WorkoutOut])
+def get_workouts(date: str | None = None,
+                 user: models.User = Depends(get_current_user),
+                 db: Session = Depends(get_db)):
+    rows = list_workouts(db, user.id, date=date)
+    return [WorkoutOut(id=w.id, user_id=w.user_id, date=w.date, exercise=w.exercise,
+                       sets=w.sets, reps=w.reps, weight_kg=w.weight_kg) for w in rows]
+
+
+# ---------- calorie log ----------
+@app.post("/calories", response_model=CalorieOut)
+def log_calories(data: CalorieIn,
+                 user: models.User = Depends(get_current_user),
+                 db: Session = Depends(get_db)):
+    c = upsert_calorie(db, user.id, data)
+    return CalorieOut(id=c.id, user_id=c.user_id, date=c.date, kcal=c.kcal, note=c.note)
+
+
+@app.get("/calories", response_model=list[CalorieOut])
+def get_calories(days: int = 7,
+                 user: models.User = Depends(get_current_user),
+                 db: Session = Depends(get_db)):
+    rows = list_calories(db, user.id, days=days)
+    return [CalorieOut(id=c.id, user_id=c.user_id, date=c.date, kcal=c.kcal, note=c.note) for c in rows]
+
+
+@app.get("/calories/budget")
+def calorie_budget(user: models.User = Depends(get_current_user),
+                   db: Session = Depends(get_db)):
+    base = latest_target_calories(db, user.id)
+    logs = list_calories(db, user.id, days=7)
+    history = [c.kcal for c in logs]
+    today = date.today().isoformat()
+    today_kcal = next((c.kcal for c in logs if c.date == today), 0.0)
+    target = rolling_target(history, base, window=7)
+    return {
+        "base_target": base,
+        "rolling_target": target,
+        "today_kcal": today_kcal,
+        "remaining": target - today_kcal,
+    }

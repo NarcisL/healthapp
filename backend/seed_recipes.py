@@ -28,7 +28,7 @@ SEED = [
      "base_portions": 1,
      "ingredients": [{"name": "Greek yogurt", "quantity": 200, "unit": "g"},
                     {"name": "Berries", "quantity": 100, "unit": "g"}],
-     "tags": ["maintain", "body_recomp"], "allergens": ["dairy"]},
+     "tags": ["maintain", "body_recomp", "sugary"], "allergens": ["dairy"]},
     {"title": "Lentil Dahl", "description": "Vegan, budget-friendly.",
      "base_portions": 4,
      "ingredients": [{"name": "Red lentils", "quantity": 250, "unit": "g"},

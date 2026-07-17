@@ -1,6 +1,6 @@
 # backend/tests/test_calculator.py
 import math
-from app.calculator import calc_bmr, calculate
+from app.calculator import calc_bmr, calculate, rolling_target
 
 # Known reference: male, 30y, 180cm, 80kg
 # BMR = 10*80 + 6.25*180 - 5*30 + 5 = 800 + 1125 - 150 + 5 = 1780
@@ -31,3 +31,16 @@ def test_calculate_gain_muscle_surplus():
 def test_calculate_body_recomp_is_maintenance():
     r = calculate(80, 180, 30, "male", "body_recomp")
     assert math.isclose(r.target_calories, 1780 * 1.2, rel_tol=1e-6)
+
+def test_rolling_target_averages_out():
+    base = 2000.0
+    # yesterday 600, day before 3000 -> avg 1800, within clamp -> ~1800
+    assert math.isclose(rolling_target([3000.0, 600.0], base), 1800.0, rel_tol=1e-6)
+
+def test_rolling_target_clamps_high():
+    base = 2000.0
+    # all 5000 -> avg 5000, clamp to 1.2*base=2400
+    assert math.isclose(rolling_target([5000.0] * 7, base), 2400.0, rel_tol=1e-6)
+
+def test_rolling_target_empty_uses_base():
+    assert math.isclose(rolling_target([], 2000.0), 2000.0, rel_tol=1e-6)

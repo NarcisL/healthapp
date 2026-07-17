@@ -65,3 +65,19 @@ def calculate(weight_kg: float, height_cm: float, age: int,
         carbs_g=round(carbs_g, 1),
         fat_g=round(fat_g, 1),
     )
+
+
+def rolling_target(intake_history: list[float], base_target: float, window: int = 7) -> float:
+    """Dynamically allocate today's calorie budget.
+
+    Uses the mean of the last `window` days of actual intake, clamped to
+    [0.8, 1.2] * base_target, so a very low day and a very high day average out
+    instead of each day being judged against the static target alone.
+    Falls back to base_target when there is no history.
+    """
+    if not intake_history or base_target <= 0:
+        return float(base_target)
+    recent = intake_history[-window:]
+    avg = sum(recent) / len(recent)
+    low, high = 0.8 * base_target, 1.2 * base_target
+    return float(min(max(avg, low), high))

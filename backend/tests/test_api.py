@@ -10,7 +10,7 @@ client = TestClient(app)
 def _auth(username):
     """Register (idempotent) + login, return a Bearer Authorization header dict."""
     client.post("/auth/register",
-                 json={"username": username, "password": "secret123"})
+                 json={"username": username, "password": "secret123", "confirm_password": "secret123"})
     tok = client.post("/auth/login",
                       json={"username": username, "password": "secret123"}).json()["access_token"]
     return {"Authorization": f"Bearer {tok}"}
