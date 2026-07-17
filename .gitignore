@@ -21,3 +21,6 @@ backend/rate.json
 # OS
 Thumbs.db
 .DS_Store
+
+# Local dev database (regenerated via init_db + seed scripts)
+backend/app.db
