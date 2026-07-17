@@ -15,6 +15,7 @@ def test_create_workout_session():
     h = {"Authorization": f"Bearer {_tok()}"}
     body = {
         "date": "2026-07-17",
+        "name": "Push Day",
         "exercises": [
             {"name": "Bench press", "sets": [
                 {"reps": 10, "weight_kg": 60},
@@ -29,6 +30,7 @@ def test_create_workout_session():
     assert r.status_code == 200, r.text
     data = r.json()
     assert data["date"] == "2026-07-17"
+    assert data["name"] == "Push Day"
     assert len(data["exercises"]) == 2
     bench = next(e for e in data["exercises"] if e["name"] == "Bench press")
     assert len(bench["sets"]) == 2

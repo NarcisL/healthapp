@@ -269,7 +269,7 @@ def create_condition(db: Session, name: str, excluded_tags: list[str] = None):
 
 # ---------- workout log ----------
 def create_workout_session(db: Session, user_id: int, data) -> models.WorkoutSession:
-    s = models.WorkoutSession(user_id=user_id, date=data.date)
+    s = models.WorkoutSession(user_id=user_id, date=data.date, name=data.name or "")
     db.add(s); db.flush()
     for i, ex in enumerate(data.exercises):
         e = models.WorkoutExercise(session_id=s.id, name=ex.name, order_idx=i)
