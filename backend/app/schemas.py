@@ -66,12 +66,16 @@ class MeOut(BaseModel):
     is_admin: bool = False
     allergies: list[str] = []
     conditions: list[str] = []
+    unit_pref: str = "kg"
 
 class AllergiesIn(BaseModel):
     allergies: list[str] = []
 
 class ConditionsIn(BaseModel):
     conditions: list[str] = []
+
+class UnitIn(BaseModel):
+    unit_pref: str  # "kg" | "lbs"
 
 class IngredientIn(BaseModel):
     name: str
@@ -115,7 +119,11 @@ class WorkoutExerciseIn(BaseModel):
 
 class WorkoutSessionIn(BaseModel):
     date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    name: str = ""
     exercises: list[WorkoutExerciseIn] = []
+
+class WorkoutRenameIn(BaseModel):
+    name: str = ""
 
 class WorkoutSetOut(BaseModel):
     id: int
@@ -131,6 +139,7 @@ class WorkoutSessionOut(BaseModel):
     id: int
     user_id: int
     date: str
+    name: str = ""
     exercises: list[WorkoutExerciseOut] = []
 
 class CalorieIn(BaseModel):

@@ -11,13 +11,14 @@ from app.schemas import (ProfileIn, ResultOut, SnapshotIn, SnapshotOut,
                          RegisterIn, LoginIn, TokenOut, MeOut, AllergiesIn,
                          ConditionsIn,
                          RecipeCreate, RecipeOut, RateIn,
-                         WorkoutSessionIn, WorkoutSessionOut, WorkoutExerciseOut, WorkoutSetOut, CalorieIn, CalorieOut)
+                         WorkoutSessionIn, WorkoutSessionOut, WorkoutExerciseOut, WorkoutSetOut, WorkoutRenameIn, UnitIn, CalorieIn, CalorieOut)
 from app.crud import (create_profile, get_latest, add_snapshot, list_snapshots,
                       create_user, authenticate_user, update_allergies,
                       update_conditions,
                       create_recipe, list_recipes, get_recipe_out, rate_recipe,
                       update_recipe, delete_recipe,
                       create_condition, create_workout_session, list_workout_sessions,
+                      rename_workout_session, latest_target_macros, set_unit_pref,
                       upsert_calorie, list_calories, latest_target_calories)
 from app.calculator import rolling_target
 
@@ -55,7 +56,8 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
 @app.get("/users/me", response_model=MeOut)
 def me(user: models.User = Depends(get_current_user)):
     return MeOut(id=user.id, username=user.username, is_admin=user.is_admin,
-                 allergies=user.allergies or [], conditions=user.conditions or [])
+                 allergies=user.allergies or [], conditions=user.conditions or [],
+                 unit_pref=user.unit_pref or "kg")
 
 @app.patch("/users/me/allergies", response_model=MeOut)
 def patch_allergies(data: AllergiesIn,
@@ -63,7 +65,8 @@ def patch_allergies(data: AllergiesIn,
                     db: Session = Depends(get_db)):
     u = update_allergies(db, user.id, data.allergies)
     return MeOut(id=u.id, username=u.username, is_admin=u.is_admin,
-                 allergies=u.allergies or [], conditions=u.conditions or [])
+                 allergies=u.allergies or [], conditions=u.conditions or [],
+                 unit_pref=u.unit_pref or "kg")
 
 @app.patch("/users/me/conditions", response_model=MeOut)
 def patch_conditions(data: ConditionsIn,
@@ -71,7 +74,17 @@ def patch_conditions(data: ConditionsIn,
                      db: Session = Depends(get_db)):
     u = update_conditions(db, user.id, data.conditions)
     return MeOut(id=u.id, username=u.username, is_admin=u.is_admin,
-                 allergies=u.allergies or [], conditions=u.conditions or [])
+                 allergies=u.allergies or [], conditions=u.conditions or [],
+                 unit_pref=u.unit_pref or "kg")
+
+@app.patch("/users/me/unit", response_model=MeOut)
+def patch_unit(data: UnitIn,
+               user: models.User = Depends(get_current_user),
+               db: Session = Depends(get_db)):
+    u = set_unit_pref(db, user.id, data.unit_pref)
+    return MeOut(id=u.id, username=u.username, is_admin=u.is_admin,
+                 allergies=u.allergies or [], conditions=u.conditions or [],
+                 unit_pref=u.unit_pref or "kg")
 
 # ---------- profile (auth + user-scoped) ----------
 @app.post("/calculate", response_model=ResultOut)
@@ -200,7 +213,35 @@ def create_workout_entry(data: WorkoutSessionIn,
                          user: models.User = Depends(get_current_user),
                          db: Session = Depends(get_db)):
     s = create_workout_session(db, user.id, data)
-    return WorkoutSessionOut(id=s.id, user_id=s.user_id, date=s.date,
+    return WorkoutSessionOut(id=s.id, user_id=s.user_id, date=s.date, name=s.name or "",
+        exercises=[WorkoutExerciseOut(id=e.id, name=e.name,
+            sets=[WorkoutSetOut(id=st.id, reps=st.reps, weight_kg=st.weight_kg) for st in e.sets])
+            for e in s.exercises])
+
+
+@app.get("/workouts/{session_id}", response_model=WorkoutSessionOut)
+def get_workout_session(session_id: int,
+                        user: models.User = Depends(get_current_user),
+                        db: Session = Depends(get_db)):
+    s = db.query(models.WorkoutSession).filter(
+        models.WorkoutSession.id == session_id,
+        models.WorkoutSession.user_id == user.id).first()
+    if s is None:
+        raise HTTPException(status_code=404, detail="session not found")
+    return WorkoutSessionOut(id=s.id, user_id=s.user_id, date=s.date, name=s.name or "",
+        exercises=[WorkoutExerciseOut(id=e.id, name=e.name,
+            sets=[WorkoutSetOut(id=st.id, reps=st.reps, weight_kg=st.weight_kg) for st in e.sets])
+            for e in s.exercises])
+
+
+@app.patch("/workouts/{session_id}", response_model=WorkoutSessionOut)
+def rename_workout(session_id: int, data: WorkoutRenameIn,
+                   user: models.User = Depends(get_current_user),
+                   db: Session = Depends(get_db)):
+    s = rename_workout_session(db, session_id, user.id, data.name or "")
+    if s is None:
+        raise HTTPException(status_code=404, detail="session not found")
+    return WorkoutSessionOut(id=s.id, user_id=s.user_id, date=s.date, name=s.name or "",
         exercises=[WorkoutExerciseOut(id=e.id, name=e.name,
             sets=[WorkoutSetOut(id=st.id, reps=st.reps, weight_kg=st.weight_kg) for st in e.sets])
             for e in s.exercises])
@@ -211,7 +252,7 @@ def get_workouts(date: str | None = None,
                  user: models.User = Depends(get_current_user),
                  db: Session = Depends(get_db)):
     rows = list_workout_sessions(db, user.id, date=date)
-    return [WorkoutSessionOut(id=s.id, user_id=s.user_id, date=s.date,
+    return [WorkoutSessionOut(id=s.id, user_id=s.user_id, date=s.date, name=s.name or "",
         exercises=[WorkoutExerciseOut(id=e.id, name=e.name,
             sets=[WorkoutSetOut(id=st.id, reps=st.reps, weight_kg=st.weight_kg) for st in e.sets])
             for e in s.exercises]) for s in rows]
@@ -240,14 +281,22 @@ def get_calories(days: int = 7,
 def calorie_budget(user: models.User = Depends(get_current_user),
                    db: Session = Depends(get_db)):
     base = latest_target_calories(db, user.id)
+    p_target, c_target, f_target = latest_target_macros(db, user.id)
     logs = list_calories(db, user.id, days=7)
     history = [c.kcal for c in logs]
     today = date.today().isoformat()
-    today_kcal = next((c.kcal for c in logs if c.date == today), 0.0)
+    today_row = next((c for c in logs if c.date == today), None)
+    today_kcal = today_row.kcal if today_row else 0.0
+    t_p = today_row.protein_g if today_row else 0.0
+    t_c = today_row.carbs_g if today_row else 0.0
+    t_f = today_row.fat_g if today_row else 0.0
     target = rolling_target(history, base, window=7)
     return {
         "base_target": base,
         "rolling_target": target,
         "today_kcal": today_kcal,
         "remaining": target - today_kcal,
+        "macro_targets": {"protein_g": p_target, "carbs_g": c_target, "fat_g": f_target},
+        "today_macros": {"protein_g": t_p, "carbs_g": t_c, "fat_g": t_f},
+        "unit_pref": user.unit_pref or "kg",
     }

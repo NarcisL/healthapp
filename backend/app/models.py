@@ -40,6 +40,7 @@ class User(Base):
     allergies = Column(JSON, default=list)  # list[str] e.g. ["nuts","dairy"]
     conditions = Column(JSON, default=list)  # list[str] e.g. ["diabetes"]
     is_admin = Column(Boolean, default=False, nullable=False)
+    unit_pref = Column(String(4), default="kg", nullable=False)  # "kg" | "lbs"
 
 
 class Allergen(Base):
@@ -126,6 +127,7 @@ class WorkoutSession(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     date = Column(String(10), nullable=False)  # YYYY-MM-DD
+    name = Column(String(120), default="")     # renameable label
     exercises = relationship("WorkoutExercise", cascade="all, delete-orphan")
 
 

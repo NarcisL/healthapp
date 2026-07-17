@@ -45,3 +45,13 @@ def test_calorie_macros_persisted():
     saved = next((c for c in lst if c["date"] == "2026-07-15"), None)
     assert saved is not None
     assert saved["protein_g"] == 40 and saved["carbs_g"] == 50 and saved["fat_g"] == 15
+
+
+def test_budget_includes_macros():
+    h = {"Authorization": f"Bearer {_tok()}"}
+    client.post("/calculate", json={"name": "M", "gender": "male", "age": 30,
+        "height_cm": 180, "weight_kg": 80, "goal": "maintain"}, headers=h)
+    b = client.get("/calories/budget", headers=h).json()
+    assert "macro_targets" in b and "today_macros" in b
+    assert b["macro_targets"]["protein_g"] > 0
+    assert b["unit_pref"] in ("kg", "lbs")

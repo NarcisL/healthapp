@@ -5,6 +5,23 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function MacroBar({ label, color, value, target, unit }) {
+  const safeTarget = target > 0 ? target : 0;
+  const pct = safeTarget > 0 ? Math.min((value / safeTarget) * 100, 100) : 0;
+  const over = safeTarget > 0 && value > safeTarget;
+  return (
+    <div style={{ margin: "10px 0", textAlign: "left" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
+        <span>{label}</span>
+        <span>{Math.round(value)} / {Math.round(safeTarget)} {unit}</span>
+      </div>
+      <div style={{ background: "#eee", borderRadius: 999, height: 14, overflow: "hidden" }}>
+        <div style={{ width: `${pct}%`, height: 14, background: over ? "#e63946" : color, borderRadius: 999, transition: "width .3s ease" }} />
+      </div>
+    </div>
+  );
+}
+
 export default function CalorieTab() {
   const [kcal, setKcal] = useState("");
   const [protein, setProtein] = useState("");
@@ -52,6 +69,9 @@ export default function CalorieTab() {
   const macroStr = (c) =>
     `${c.protein_g ? Math.round(c.protein_g) : 0}P / ${c.carbs_g ? Math.round(c.carbs_g) : 0}C / ${c.fat_g ? Math.round(c.fat_g) : 0}F`;
 
+  const tm = budget?.today_macros || { protein_g: 0, carbs_g: 0, fat_g: 0 };
+  const mt = budget?.macro_targets || { protein_g: 0, carbs_g: 0, fat_g: 0 };
+
   return (
     <div>
       <h1>Calories</h1>
@@ -59,17 +79,19 @@ export default function CalorieTab() {
       {msg && <p className="sub">{msg}</p>}
 
       {budget && (
-        <div style={{ margin: "12px 0" }}>
-          <div className="sub">Base target: {Math.round(budget.base_target)} kcal</div>
-          <div className="calorie-hero">{Math.round(budget.rolling_target)}</div>
-          <div className="sub">rolling daily target</div>
-          <div className="sub">
-            Today: {Math.round(budget.today_kcal)} kcal ·{" "}
-            <strong style={{ color: budget.remaining >= 0 ? "#2a9d8f" : "#e63946" }}>
-              {budget.remaining >= 0 ? "remaining " : "over by "}
-              {Math.abs(Math.round(budget.remaining))} kcal
-            </strong>
-          </div>
+        <div style={{ margin: "12px 0", textAlign: "left" }}>
+          <MacroBar label="Calories" color="#58cc02"
+            value={budget.today_kcal} target={budget.rolling_target} unit="kcal" />
+          <MacroBar label="Protein" color="#ffc83d"
+            value={tm.protein_g} target={mt.protein_g} unit="g" />
+          <MacroBar label="Carbs" color="#1cb0f6"
+            value={tm.carbs_g} target={mt.carbs_g} unit="g" />
+          <MacroBar label="Fat" color="#e63946"
+            value={tm.fat_g} target={mt.fat_g} unit="g" />
+          <p className="sub">
+            Base daily target: {Math.round(budget.base_target)} kcal ·{" "}
+            rolling target: {Math.round(budget.rolling_target)} kcal
+          </p>
         </div>
       )}
 

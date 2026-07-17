@@ -287,6 +287,38 @@ def list_workout_sessions(db: Session, user_id: int, date: str | None = None):
     return q.order_by(models.WorkoutSession.date.desc()).all()
 
 
+def rename_workout_session(db, session_id, user_id, name):
+    s = db.query(models.WorkoutSession).filter(
+        models.WorkoutSession.id == session_id,
+        models.WorkoutSession.user_id == user_id).first()
+    if s is None:
+        return None
+    s.name = name
+    db.commit(); db.refresh(s)
+    return s
+
+
+def latest_target_macros(db, user_id):
+    from app import models as m
+    p = db.query(m.UserProfile).filter(m.UserProfile.user_id == user_id)\
+           .order_by(m.UserProfile.id.desc()).first()
+    if p is None:
+        return (0.0, 0.0, 0.0)
+    r = db.query(m.CalcResult).filter(m.CalcResult.profile_id == p.id).first()
+    if not r:
+        return (0.0, 0.0, 0.0)
+    return (r.protein_g, r.carbs_g, r.fat_g)
+
+
+def set_unit_pref(db, user_id, unit):
+    u = db.query(models.User).filter(models.User.id == user_id).first()
+    if u is None:
+        return None
+    u.unit_pref = unit
+    db.commit(); db.refresh(u)
+    return u
+
+
 # ---------- calorie log ----------
 def upsert_calorie(db: Session, user_id: int, data):
     existing = db.query(models.CalorieLog).filter(

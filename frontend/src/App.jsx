@@ -88,6 +88,10 @@ export default function App() {
   return (
     <div className="app">
       <div className="card">
+        <div className="brand">
+          <div className="logo">🥗</div>
+          <h2>HealthApp</h2>
+        </div>
         {!loggedIn ? (
           <AuthScreen onDone={() => { setLoggedIn(true); checkProfile(); }} />
         ) : (

@@ -27,6 +27,10 @@ export default function AuthScreen({ onDone }) {
 
   return (
     <form onSubmit={submit}>
+      <div className="brand">
+        <div className="logo">🥗</div>
+        <h2>HealthApp</h2>
+      </div>
       <h1>{mode === "login" ? "Welcome back" : "Create account"}</h1>
       <input
         className="input"

@@ -1,21 +1,18 @@
 :root {
-  --green: #58cc02;
-  --green-dark: #46a302;
-  --purple: #6c5ce7;
-  --blue: #1cb0f6;
-  --ink: #3c3c3c;
-  --muted: #afafaf;
-  --bg: #f7f9fb;
-  --card: #ffffff;
-  --radius: 16px;
-  --shadow: 0 4px 0 rgba(0,0,0,0.08);
+  --green: #58cc02; --green-dark: #46a302;
+  --purple: #6c5ce7; --blue: #1cb0f6; --yellow: #ffc83d; --red: #e63946;
+  --ink: #3c3c3c; --muted: #8a8a8a;
+  --bg1: #e0f7fa; --bg2: #f1f8e9; --bg3: #fff3e0;
+  --card: #ffffff; --radius: 18px; --shadow: 0 10px 30px rgba(0,0,0,0.10);
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
   font-family: "Nunito", "Baloo 2", system-ui, -apple-system, sans-serif;
-  background: var(--bg);
+  background: linear-gradient(135deg, var(--bg1), var(--bg2) 50%, var(--bg3));
+  background-attachment: fixed;
   color: var(--ink);
+  min-height: 100vh;
 }
 .app {
   min-height: 100vh;
@@ -29,10 +26,18 @@ body {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   width: 100%;
-  max-width: 460px;
+  max-width: 480px;
   padding: 28px;
   text-align: center;
+  border: 1px solid rgba(255,255,255,0.6);
 }
+.brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; }
+.brand .logo {
+  width: 40px; height: 40px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--green), var(--blue));
+  display: grid; place-items: center; font-size: 22px; box-shadow: var(--shadow);
+}
+.brand h2 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: .3px; }
 h1 { font-size: 28px; margin: 0 0 8px; }
 .sub { color: var(--muted); margin: 0 0 24px; }
 .btn {

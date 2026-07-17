@@ -163,6 +163,23 @@ export async function getWorkouts(date) {
   if (!res.ok) throw new Error("Load failed");
   return res.json();
 }
+export async function getWorkoutSession(id) {
+  const res = await fetch(`${BASE}/workouts/${id}`, { headers: authHeader() });
+  if (!res.ok) throw new Error("Failed to load session");
+  return res.json();
+}
+export async function renameWorkout(id, name) {
+  const res = await fetch(`${BASE}/workouts/${id}`, { method: "PATCH",
+    headers: jsonHeaders(), body: JSON.stringify({ name }) });
+  if (!res.ok) throw new Error("Rename failed");
+  return res.json();
+}
+export async function setUnit(unit_pref) {
+  const res = await fetch(`${BASE}/users/me/unit`, { method: "PATCH",
+    headers: jsonHeaders(), body: JSON.stringify({ unit_pref }) });
+  if (!res.ok) throw new Error("Unit update failed");
+  return res.json();
+}
 
 // ---------- calories ----------
 export async function logCalories(payload) {
